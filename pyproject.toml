@@ -1,0 +1,25 @@
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "imagen-a-cad-community"
+version = "0.1.0"
+description = "Vectoriza perfiles de imágenes en local y exporta SVG y SketchSpec"
+requires-python = ">=3.11"
+dependencies = [
+  "opencv-python-headless>=4.9,<5",
+  "numpy>=1.26,<3",
+  "shapely>=2,<3",
+  "pillow>=12,<13",
+  "pydantic>=2,<3"
+]
+
+[project.optional-dependencies]
+dev = ["pytest>=8,<10"]
+
+[tool.setuptools.packages.find]
+include = ["image_worker*", "sketchspec*"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
