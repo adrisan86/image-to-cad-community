@@ -1,4 +1,4 @@
-# Imagen a CAD · edición local
+# Image to CAD Community
 
 Convierte el dibujo plano de una pieza en un perfil vectorial **SVG editable** y su representación estructurada **SketchSpec JSON**. Conserva los contornos exteriores y los agujeros como geometrías separadas. Está pensada para bocetos con un fondo uniforme y buen contraste, no para reconstruir una pieza en 3D a partir de una foto.
 
@@ -7,8 +7,8 @@ Convierte el dibujo plano de una pieza en un perfil vectorial **SVG editable** y
 Requiere Python 3.11+ y una conexión a internet solo para instalar dependencias. Después funciona en local sin cuenta, claves, servidor ni subidas de archivos.
 
 ```bash
-git clone https://github.com/adrisan86/imagen-a-cad-community.git
-cd imagen-a-cad-community
+git clone https://github.com/adrisan86/image-to-cad-community.git
+cd image-to-cad-community
 python3 -m venv .venv
 source .venv/bin/activate
 python -m pip install .
