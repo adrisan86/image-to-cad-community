@@ -34,3 +34,14 @@ def test_invalid_scale(tmp_path):
                              str(no_output), "--width-mm", "nan"], capture_output=True)
     assert result.returncode != 0
     assert not no_output.exists()
+
+
+def test_scale_error_never_leaves_partial_files(tmp_path):
+    out = tmp_path / "invalid-scale"
+    result = subprocess.run(
+        [sys.executable, "-m", "image_worker", "--demo", "--output", str(out), "--width-mm", "0.001"],
+        capture_output=True, text=True,
+    )
+    assert result.returncode == 1
+    assert "0,001 mm" in result.stderr and "Traceback" not in result.stderr
+    assert not out.exists()

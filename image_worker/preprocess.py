@@ -11,7 +11,7 @@ from dataclasses import dataclass
 
 import cv2
 import numpy as np
-from PIL import Image, UnidentifiedImageError
+from PIL import Image, ImageOps, UnidentifiedImageError
 
 
 @dataclass(frozen=True)
@@ -26,7 +26,15 @@ def load_grayscale(path: str) -> np.ndarray:
     """Carga cualquier formato raster soportado y devuelve gris uint8."""
     try:
         with Image.open(path) as im:
-            return np.asarray(im.convert("L"))
+            oriented = ImageOps.exif_transpose(im)
+            # Ignore the hidden RGB values of transparent background pixels.
+            # Palette PNGs can also encode transparency without an alpha band.
+            if "A" in oriented.getbands() or "transparency" in oriented.info:
+                rgba = oriented.convert("RGBA")
+                paper = Image.new("L", rgba.size, 255)
+                paper.paste(rgba.convert("L"), mask=rgba.getchannel("A"))
+                return np.asarray(paper)
+            return np.asarray(oriented.convert("L"))
     except (UnidentifiedImageError, OSError) as exc:
         raise ValueError(f"No se pudo leer la imagen: {exc}") from exc
 

@@ -86,3 +86,54 @@ def test_corrupt_image_raises(tmp_path):
         vectorize_image(str(fake))
     assert exc.value.code == ErrorCode.UNSUPPORTED_FILE_TYPE
 
+
+
+@pytest.mark.parametrize("mode", ["RGBA", "LA", "P"])
+def test_transparent_drawing_has_white_paper(tmp_path, mode):
+    from PIL import Image, ImageDraw
+
+    # Both the foreground and the hidden RGB are black.
+    im = Image.new(mode, (140, 90), 0)
+    if mode == "P":
+        im.putpalette([0, 0, 0, 0, 0, 0])
+        im.info["transparency"] = 0
+    ImageDraw.Draw(im).rectangle((10, 20, 110, 65), fill=1 if mode == "P" else "black")
+    path = tmp_path / "drawing.png"
+    im.save(path)
+    result = vectorize_image(str(path))
+    assert len(result.sketchspec.outer_profiles()) == 1
+    assert result.mask[40, 50] == 255 and result.mask[0, 0] == 0
+
+
+def test_photo_orientation_precedes_scaling(tmp_path):
+    from PIL import Image, ImageDraw
+
+    im = Image.new("L", (200, 100), 255)
+    ImageDraw.Draw(im).rectangle((10, 20, 110, 65), fill=0)
+    exif = Image.Exif()
+    exif[274] = 6  # 90 degrees clockwise
+    path = tmp_path / "rotated.jpg"
+    im.save(path, exif=exif)
+    opts = PipelineOptions(vectorize=VectorizeOptions(canvas_width_mm=50.0))
+    result = vectorize_image(str(path), opts)
+    assert result.mask.shape == (200, 100)
+    assert result.sketchspec.canvas.model_dump() == {"width": 50, "height": 100}
+
+
+@pytest.mark.parametrize("closed", [True, False])
+def test_svg_respects_open_and_closed_paths(closed):
+    from sketchspec import CanvasSpec, PolygonProfile, build_svg
+
+    shape = PolygonProfile(id="poly", closed=closed, points=[(1, 1), (3, 2), (4, 7)])
+    xml = build_svg([shape], CanvasSpec(width=5, height=8))
+    path = ET.fromstring(xml).find(".//{http://www.w3.org/2000/svg}path")
+    assert path.get("d").endswith("Z") is closed
+    assert (path.get("fill") == "none") is (not closed)
+
+
+@pytest.mark.parametrize("width", [0, -1, float("nan"), float("inf"), 0.001])
+def test_invalid_or_lossy_scale_fails_cleanly(plate_with_holes_image, width):
+    opts = PipelineOptions(vectorize=VectorizeOptions(canvas_width_mm=width))
+    with pytest.raises(PipelineError) as caught:
+        vectorize_image(plate_with_holes_image, opts)
+    assert caught.value.stage == "scale"

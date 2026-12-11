@@ -19,11 +19,12 @@ def _fmt(value: float) -> str:
     return "0" if text in ("", "-0") else text
 
 
-def _path_d(points: list[tuple[float, float]]) -> str:
+def _path_d(points: list[tuple[float, float]], closed: bool) -> str:
     head, *rest = points
     parts = [f"M {_fmt(head[0])},{_fmt(head[1])}"]
     parts += [f"L {_fmt(x)},{_fmt(y)}" for x, y in rest]
-    parts.append("Z")
+    if closed:
+        parts.append("Z")
     return " ".join(parts)
 
 
@@ -35,7 +36,9 @@ def _element(profile: Profile) -> str:
     if isinstance(profile, RectProfile):
         return (f'<rect {common} x="{_fmt(profile.x)}" y="{_fmt(profile.y)}" '
                 f'width="{_fmt(profile.width)}" height="{_fmt(profile.height)}"/>')
-    return f'<path {common} d="{_path_d(profile.points)}"/>'
+    # SVG fills implicitly close open paths even without the Z command.
+    fill = '' if profile.closed else ' fill="none"'
+    return f'<path {common}{fill} d="{_path_d(profile.points, profile.closed)}"/>'
 
 
 def build_svg(profiles: list[Profile], canvas: CanvasSpec) -> str:
