@@ -16,6 +16,8 @@ from shapely.geometry import MultiPolygon, Polygon
 
 from sketchspec import (
     CanvasSpec,
+    ErrorCode,
+    PipelineError,
     CircleProfile,
     PolygonProfile,
     Profile,
@@ -69,7 +71,20 @@ def mask_to_profiles(
     opts = opts or VectorizeOptions()
     height, width = mask.shape[:2]
     total_area = float(width * height)
-    scale = (opts.canvas_width_mm / width) if opts.canvas_width_mm else 1.0
+    target = opts.canvas_width_mm
+    if target is not None and (not math.isfinite(target) or target <= 0):
+        raise PipelineError(ErrorCode.VECTORIZATION_FAILED, "Anchura no válida.", stage="scale")
+    scale = target / width if target is not None else 1.0
+
+    def resolution_error():
+        return PipelineError(
+            ErrorCode.VECTORIZATION_FAILED,
+            "La escala pierde geometría al redondear a 0,001 mm. Aumenta la anchura del lienzo.",
+            stage="scale",
+        )
+
+    if min(round(width * scale, 3), round(height * scale, 3)) <= 0:
+        raise resolution_error()
 
     contours, hierarchy = cv2.findContours(
         mask, cv2.RETR_CCOMP, cv2.CHAIN_APPROX_SIMPLE
@@ -111,6 +126,8 @@ def mask_to_profiles(
             and _circularity(contour) >= opts.circularity_threshold
         ):
             (cx, cy), radius = cv2.minEnclosingCircle(contour)
+            if round(radius * scale, 3) <= 0:
+                raise resolution_error()
             profiles.append(CircleProfile(
                 id=pid, role=role,
                 cx=round(cx * scale, 3),
@@ -143,10 +160,10 @@ def mask_to_profiles(
                 message="Contorno degenerado tras simplificar; descartado."))
             continue
 
-        profiles.append(PolygonProfile(
-            id=pid, role=role, closed=True,
-            points=[(round(x * scale, 3), round(y * scale, 3)) for x, y in coords],
-        ))
+        points = [(round(x * scale, 3), round(y * scale, 3)) for x, y in coords]
+        if len(set(points)) != len(points) or not Polygon(points).is_valid:
+            raise resolution_error()
+        profiles.append(PolygonProfile(id=pid, role=role, closed=True, points=points))
 
     canvas = CanvasSpec(
         width=round(width * scale, 3),

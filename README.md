@@ -25,6 +25,12 @@ python -m image_worker --input mi-imagen.png --output mi-perfil --width-mm 120
 
 La ruta de salida debe ser una carpeta nueva: no se modifican archivos existentes. `--width-mm` es la anchura del lienzo completo, **incluidos sus márgenes**, no la medida de la pieza. Sin ese argumento, 1 píxel equivale a 1 mm. La entrada está limitada a 25 MiB y 16 megapíxeles. Revisa las medidas, tolerancias y radios antes de fabricar nada.
 
+### Preparar el dibujo
+
+- Exporta las líneas oscuras sobre un fondo claro o transparente. Las transparencias se componen sobre blanco. Para un trazado blanco usa un fondo oscuro opaco.
+- Si la foto tiene orientación EXIF, el programa la aplica antes de calcular la escala. Por ejemplo, una imagen vertical de 100 × 200 píxeles con `--width-mm 50` produce un lienzo de 50 × 100 mm.
+- La salida redondea las coordenadas a 0,001 mm. Si el redondeo anula un radio, colapsa vértices o genera un polígono inválido, el programa indica que hay que revisar la escala y termina antes de escribir los archivos. Esta precisión de escritura no garantiza la precisión física del dibujo.
+
 ### Abrir el perfil en FreeCAD
 
 Importa `profile.svg` como **geometría**, no como dibujo, con el importador SVG de tu instalación de FreeCAD. Comprueba la escala y transforma los contornos en caras o en un croquis si necesitas editar, unir o extruir. Los agujeros son contornos separados; revisa que queden sustraídos de la cara. Guarda como `.FCStd` desde FreeCAD. Esta edición **no automatiza** FreeCAD, STEP, STL, reconocimiento 3D ni generación desde texto.
@@ -42,7 +48,7 @@ python -m pip install '.[dev]'
 python -m pytest -q
 ```
 
-Las pruebas generan sus propias imágenes: rectángulo, círculo, anillo, placa y fondo vacío. También verifican escalado, entradas rechazadas y funcionamiento de la CLI.
+Las pruebas generan sus propias imágenes: rectángulo, círculo, anillo, placa y fondo vacío. También verifican orientación EXIF, transparencias, escalado, entradas rechazadas y funcionamiento de la CLI. El exportador de SketchSpec conserva los polígonos abiertos como trazos sin relleno.
 
 ## Alcance y créditos
 
